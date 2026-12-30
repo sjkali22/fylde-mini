@@ -46,6 +46,18 @@ describe("API", () => {
   });
 });
 
+describe("order quantity", () => {
+  it.each([0, -1, 1.5])("rejects a quantity of %s", async (quantity) => {
+    const res = await post(
+      "/orders",
+      { lines: [{ productId: 1, quantity }] },
+      { "x-user-id": "u_alice" },
+    );
+    expect(res.status).toBe(400);
+    expect(db.orders).toEqual([]);
+  });
+});
+
 /** Places an order as `userId` and returns its id. */
 const placeOrder = async (userId: string, productId = 1): Promise<number> => {
   const res = await post(
