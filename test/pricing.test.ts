@@ -57,4 +57,31 @@ describe("computeTotals", () => {
     expect(t.subtotal).toBe("497.00");
     expect(t.total).toBe("501.99");
   });
+
+  it("only counts VAT on the 20% items in a mixed order", () => {
+    const t = computeTotals(
+      [
+        { productId: 1, quantity: 1, unitPrice: "149.00" }, // 0%
+        { productId: 3, quantity: 2, unitPrice: "12.00" }, // 20%, 4.00 VAT inside
+      ],
+      db.products,
+      "4.99",
+    );
+    expect(t).toEqual({
+      subtotal: "173.00",
+      vat: "4.00",
+      delivery: "4.99",
+      total: "177.99",
+    });
+  });
+
+  it("rounds half a penny of VAT up", () => {
+    // 807p * 20 / 120 = 134.5p. In decimal pounds this comes out as 1.34.
+    const t = computeTotals(
+      [{ productId: 3, quantity: 1, unitPrice: "8.07" }],
+      db.products,
+      "4.99",
+    );
+    expect(t.vat).toBe("1.35");
+  });
 });

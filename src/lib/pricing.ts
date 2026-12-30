@@ -54,6 +54,12 @@ export type Totals = {
   total: Money;
 };
 
+/** "4.99" -> 499. Rounded because 1.15 * 100 is 114.99999999999999 in JavaScript. */
+const toPence = (money: Money): number => Math.round(Number(money) * 100);
+
+/** 499 -> "4.99" */
+const toMoney = (pence: number): Money => (pence / 100).toFixed(2);
+
 /**
  * Order totals. All prices INCLUDE VAT (UK retail), so `vat` is the VAT
  * contained in the subtotal, for the invoice - it is not added on top.
@@ -64,21 +70,22 @@ export function computeTotals(
   products: Product[],
   delivery: Money,
 ): Totals {
+  // Work in whole pence, because pounds as decimals can be a penny out.
   let subtotal = 0;
   let vat = 0;
   for (const line of lines) {
     const product = products.find((p) => p.id === line.productId);
     if (!product) throw new Error(`Unknown product ${line.productId}`);
-    const lineTotal = Number(line.unitPrice) * line.quantity;
+    const lineTotal = toPence(line.unitPrice) * line.quantity;
     subtotal += lineTotal;
-    vat += (lineTotal * product.vatRate) / 100;
+    // The price already includes VAT: 120p at 20% is 100p + 20p, so VAT is 20/120.
+    vat += (lineTotal * product.vatRate) / (100 + product.vatRate);
   }
-  // Money is stored as text, so convert it first: 109 + "4.99" is "1094.99".
-  const total = subtotal + Number(delivery);
   return {
-    subtotal: subtotal.toFixed(2),
-    vat: vat.toFixed(2),
+    subtotal: toMoney(subtotal),
+    // Round once, at the end, so rounding doesn't build up line by line.
+    vat: toMoney(Math.round(vat)),
     delivery,
-    total: total.toFixed(2),
+    total: toMoney(subtotal + toPence(delivery)),
   };
 }
