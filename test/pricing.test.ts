@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { db, resetDb } from "../src/db";
-import { computeTotals, isPriceLockActive } from "../src/lib/pricing";
+import { computeTotals, isPriceLockActive, lastSinglePenDispatch } from "../src/lib/pricing";
+import type { Order } from "../src/types";
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date("2027-01-20T10:00:00Z");
@@ -23,6 +24,43 @@ describe("isPriceLockActive", () => {
   it("is off at exactly 25 days", () => {
     const dispatched = new Date(now.getTime() - 25 * DAY);
     expect(isPriceLockActive(dispatched, now)).toBe(false);
+  });
+});
+
+describe("lastSinglePenDispatch", () => {
+  resetDb();
+
+  const order = (productId: number, dispatchedAt: string | null): Order => ({
+    id: 1,
+    userId: "u_alice",
+    status: dispatchedAt ? "dispatched" : "paid",
+    lines: [{ productId, quantity: 1, unitPrice: "1.00" }],
+    subtotal: "1.00",
+    vat: "0.00",
+    delivery: "4.99",
+    total: "5.99",
+    createdAt: new Date("2026-10-01T09:00:00Z"),
+    dispatchedAt: dispatchedAt ? new Date(dispatchedAt) : null,
+    paymentId: "pay_1",
+  });
+  const october = order(1, "2026-10-05T14:00:00Z");
+  const december = order(2, "2026-12-07T14:00:00Z");
+
+  it("uses the latest dispatch, whatever order the list is in", () => {
+    expect(lastSinglePenDispatch([october, december], db.products)).toEqual(december.dispatchedAt);
+    expect(lastSinglePenDispatch([december, october], db.products)).toEqual(december.dispatchedAt);
+  });
+
+  it("ignores later orders that aren't single pens or haven't been dispatched", () => {
+    const laterVitamins = order(3, "2026-12-14T14:00:00Z");
+    const penNotSentYet = order(1, null);
+    expect(
+      lastSinglePenDispatch([october, laterVitamins, penNotSentYet], db.products),
+    ).toEqual(october.dispatchedAt);
+  });
+
+  it("is null when no single pen has been dispatched", () => {
+    expect(lastSinglePenDispatch([order(1, null)], db.products)).toBeNull();
   });
 });
 
