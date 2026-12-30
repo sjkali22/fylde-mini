@@ -73,11 +73,12 @@ export function computeTotals(
     subtotal += lineTotal;
     vat += (lineTotal * product.vatRate) / 100;
   }
-  const total = subtotal + delivery;
+  // Money is stored as text, so convert it first: 109 + "4.99" is "1094.99".
+  const total = subtotal + Number(delivery);
   return {
     subtotal: subtotal.toFixed(2),
     vat: vat.toFixed(2),
     delivery,
-    total: String(total),
+    total: total.toFixed(2),
   };
 }

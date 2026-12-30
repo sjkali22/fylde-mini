@@ -44,4 +44,17 @@ describe("computeTotals", () => {
     expect(t.vat).toBe("2.00");
     expect(t.total).toBe("16.99");
   });
+
+  it("adds delivery once, however many items are ordered", () => {
+    const t = computeTotals(
+      [
+        { productId: 1, quantity: 2, unitPrice: "149.00" },
+        { productId: 2, quantity: 1, unitPrice: "199.00" },
+      ],
+      db.products,
+      "4.99",
+    );
+    expect(t.subtotal).toBe("497.00");
+    expect(t.total).toBe("501.99");
+  });
 });
