@@ -111,3 +111,16 @@ describe("referral credit", () => {
     expect(creditOf("u_alice")).toBe("5.00");
   });
 });
+
+describe("late payment webhooks", () => {
+  it.each(["dispatched", "cancelled"] as const)("leave a %s order as it is", async (status) => {
+    const id = await placeOrder("u_alice");
+    await payOrder(id);
+    const order = db.orders.find((o) => o.id === id)!;
+    order.status = status;
+
+    const res = await payOrder(id);
+    expect(res.status).toBe(200);
+    expect(order.status).toBe(status);
+  });
+});

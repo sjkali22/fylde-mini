@@ -117,9 +117,10 @@ app.post("/webhooks/payment", async (c) => {
   const order = db.orders.find((o) => o.id === parsed.data.orderId);
   if (!order) return c.json({ error: "Not found" }, 404);
 
-  if (parsed.data.status === "paid") {
-    // Check before saving this payment. It covers a repeat of this webhook too,
-    // because this order would already have its paymentId.
+  // Only a pending order can become paid. Repeated or late webhooks change
+  // nothing, but still get a 200 so the provider stops retrying.
+  if (parsed.data.status === "paid" && order.status === "pending") {
+    // Check before saving this payment, or this order would count as an earlier one.
     const hasPaidBefore = db.orders.some(
       (o) => o.userId === order.userId && o.paymentId !== null,
     );
