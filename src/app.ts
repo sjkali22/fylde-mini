@@ -118,11 +118,17 @@ app.post("/webhooks/payment", async (c) => {
   if (!order) return c.json({ error: "Not found" }, 404);
 
   if (parsed.data.status === "paid") {
+    // Check before saving this payment. It covers a repeat of this webhook too,
+    // because this order would already have its paymentId.
+    const hasPaidBefore = db.orders.some(
+      (o) => o.userId === order.userId && o.paymentId !== null,
+    );
+
     order.status = "paid";
     order.paymentId = parsed.data.paymentId;
 
     const customer = db.users.find((u) => u.id === order.userId);
-    if (customer?.referredBy) {
+    if (customer?.referredBy && !hasPaidBefore) {
       const referrer = db.users.find((u) => u.id === customer.referredBy);
       if (referrer) {
         referrer.credit = (Number(referrer.credit) + REFERRAL_REWARD).toFixed(2);

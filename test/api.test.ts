@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { app } from "../src/app";
-import { resetDb } from "../src/db";
+import { app, WEBHOOK_SECRET } from "../src/app";
+import { db, resetDb } from "../src/db";
 
 beforeEach(() => resetDb());
 
@@ -71,5 +71,43 @@ describe("GET /orders/:id", () => {
     const missing = await app.request("/orders/999", asBob);
     expect(someoneElses.status).toBe(404);
     expect(await someoneElses.json()).toEqual(await missing.json());
+  });
+});
+
+/** Sends the payment provider's "paid" webhook for an order. */
+const payOrder = (orderId: number, paymentId = `pay_${orderId}`) =>
+  post(
+    "/webhooks/payment",
+    { orderId, paymentId, status: "paid" },
+    { "x-webhook-secret": WEBHOOK_SECRET },
+  );
+
+const creditOf = (userId: string) => db.users.find((u) => u.id === userId)?.credit;
+
+// Bob was referred by Alice.
+describe("referral credit", () => {
+  it("gives the referrer 5 pounds when the friend's first order is paid", async () => {
+    await payOrder(await placeOrder("u_bob"));
+    expect(creditOf("u_alice")).toBe("5.00");
+  });
+
+  it("is not paid again when the webhook is repeated", async () => {
+    const id = await placeOrder("u_bob");
+    await payOrder(id);
+    const repeat = await payOrder(id);
+    expect(repeat.status).toBe(200); // anything else would make the provider keep retrying
+    expect(creditOf("u_alice")).toBe("5.00");
+  });
+
+  it("is not paid for the friend's later orders", async () => {
+    await payOrder(await placeOrder("u_bob"));
+    await payOrder(await placeOrder("u_bob"));
+    expect(creditOf("u_alice")).toBe("5.00");
+  });
+
+  it("is still paid if an earlier order was never paid for", async () => {
+    await placeOrder("u_bob"); // abandoned
+    await payOrder(await placeOrder("u_bob"));
+    expect(creditOf("u_alice")).toBe("5.00");
   });
 });
