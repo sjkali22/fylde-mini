@@ -45,3 +45,31 @@ describe("API", () => {
     expect(res.status).toBe(400);
   });
 });
+
+/** Places an order as `userId` and returns its id. */
+const placeOrder = async (userId: string, productId = 1): Promise<number> => {
+  const res = await post(
+    "/orders",
+    { lines: [{ productId, quantity: 1 }] },
+    { "x-user-id": userId },
+  );
+  const json = (await res.json()) as { data: { id: number } };
+  return json.data.id;
+};
+
+describe("GET /orders/:id", () => {
+  it("shows customers their own order", async () => {
+    const id = await placeOrder("u_alice");
+    const res = await app.request(`/orders/${id}`, { headers: { "x-user-id": "u_alice" } });
+    expect(res.status).toBe(200);
+  });
+
+  it("returns the same 404 for someone else's order as for a missing one", async () => {
+    const id = await placeOrder("u_alice");
+    const asBob = { headers: { "x-user-id": "u_bob" } };
+    const someoneElses = await app.request(`/orders/${id}`, asBob);
+    const missing = await app.request("/orders/999", asBob);
+    expect(someoneElses.status).toBe(404);
+    expect(await someoneElses.json()).toEqual(await missing.json());
+  });
+});
